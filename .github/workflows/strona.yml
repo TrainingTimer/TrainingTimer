@@ -1,0 +1,49 @@
+# Po każdej zmianie w gałęzi main: uruchamia testy, a gdy przejdą, publikuje aplikację na GitHub Pages.
+name: Testy i strona
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strona
+  cancel-in-progress: false
+
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Składnia aplikacji
+        run: for plik in aplikacja/*.js; do node --check "$plik" || exit 1; done
+      - name: Program zegara
+        run: /usr/bin/python3 testy/test_zegara.py
+      - name: Zegar na Raspberry Pi
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq dbus python3-dbus python3-gi
+          /usr/bin/python3 testy/test_raspberry.py
+
+  strona:
+    needs: testy
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.publikacja.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: aplikacja
+      - name: Opublikuj
+        id: publikacja
+        uses: actions/deploy-pages@v5

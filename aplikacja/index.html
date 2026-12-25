@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2023">
+<title>Minutnik treningowy</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body>
+<header class="zegar">
+  <div class="zegar-gora">
+    <h1>Minutnik</h1>
+    <button id="polacz" class="cichy" type="button">Połącz z zegarem</button>
+  </div>
+  <div class="front">
+    <svg id="cyfry" viewBox="0 0 236 76" role="img" aria-label="Podgląd wyświetlacza"></svg>
+    <span id="pomaranczowa" class="lampka pomaranczowa" title="Pomarańczowa lampka: opóźnienie przed startem"></span>
+    <span id="zielona" class="lampka zielona" title="Zielona lampka: przerwa"></span>
+  </div>
+  <p id="opis-stanu" class="opis-stanu" role="status"></p>
+  <div id="sterowanie" class="sterowanie" hidden>
+    <button id="od-poczatku" type="button">Od nowa</button>
+    <button id="start" class="start" type="button">Start</button>
+    <button id="nastepny" type="button">Następny</button>
+  </div>
+</header>
+
+<main>
+  <form id="formularz" class="formularz" autocomplete="off">
+    <h2 id="tytul-formularza">Nowy wpis</h2>
+    <div class="typy">
+      <label class="praca"><input type="radio" name="typ" value="0" checked><span>Praca</span></label>
+      <label class="przerwa"><input type="radio" name="typ" value="1"><span>Przerwa</span></label>
+    </div>
+    <div class="czas">
+      <div class="pole">
+        <button type="button" data-krok="-60" aria-label="Minuta mniej">−</button>
+        <label><input id="minuty" inputmode="numeric" maxlength="2" value="3"><span>min</span></label>
+        <button type="button" data-krok="60" aria-label="Minuta więcej">+</button>
+      </div>
+      <div class="pole">
+        <button type="button" data-krok="-5" aria-label="5 sekund mniej">−</button>
+        <label><input id="sekundy" inputmode="numeric" maxlength="2" value="00"><span>s</span></label>
+        <button type="button" data-krok="5" aria-label="5 sekund więcej">+</button>
+      </div>
+    </div>
+    <div class="zatwierdz">
+      <button id="anuluj" type="button" class="cichy" hidden>Anuluj</button>
+      <button id="dodaj" type="submit" class="dodaj">Dodaj</button>
+    </div>
+  </form>
+
+  <section class="trening">
+    <div class="trening-gora">
+      <h2>Trening</h2>
+      <p id="suma"></p>
+    </div>
+    <div id="opoznienie" class="wpis opoznienie" role="group" aria-label="Opóźnienie przed startem">
+      <span class="kropka" aria-hidden="true"></span>
+      <span class="nazwa">Opóźnienie</span>
+      <button type="button" data-opoznienie="-5" aria-label="Opóźnienie krótsze o 5 sekund">−</button>
+      <output id="ile-opoznienia" class="ile"></output>
+      <button type="button" data-opoznienie="5" aria-label="Opóźnienie dłuższe o 5 sekund">+</button>
+    </div>
+    <ol id="lista"></ol>
+    <p id="pusto" class="pusto">Dodaj pierwszy wpis, na przykład 3 minuty pracy.</p>
+    <button id="nowy" type="button" class="nowy" hidden>Nowy trening</button>
+  </section>
+</main>
+
+<footer>
+  <p id="komunikat" class="komunikat" role="alert" hidden><span></span><button type="button" hidden>Cofnij</button></p>
+  <button id="wyslij" type="button" class="wyslij">Wyślij do zegara</button>
+</footer>
+
+<dialog id="okno-polacz">
+  <h2>Połącz z zegarem</h2>
+  <p id="brak-bluetooth" hidden></p>
+  <button id="przez-bluetooth" type="button" class="dodaj">Szukaj przez Bluetooth</button>
+  <button id="probny" type="button" class="cichy">Użyj zegara próbnego</button>
+  <button type="button" class="cichy" data-zamknij>Anuluj</button>
+</dialog>
+
+<dialog id="okno-pin">
+  <form id="formularz-pin" autocomplete="off">
+    <h2>Parowanie</h2>
+    <p>Przepisz 4 cyfry, które pokazuje zegar.</p>
+    <p id="pin-probny" class="pin-probny" hidden></p>
+    <input id="pin" inputmode="numeric" maxlength="4" aria-label="PIN z zegara" required>
+    <p id="blad-pin" class="blad" role="alert"></p>
+    <button type="submit" class="dodaj">Sparuj</button>
+    <button type="button" class="cichy" data-zamknij>Anuluj</button>
+  </form>
+</dialog>
+
+<p id="czytnik" class="tylko-czytnik" aria-live="polite"></p>
+<script src="protokol.js"></script>
+<script src="zegar-probny.js"></script>
+<script src="lacze.js"></script>
+<script src="aplikacja.js"></script>
+</body>
+</html>
