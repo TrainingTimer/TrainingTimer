@@ -1,5 +1,7 @@
 # Minutnik treningowy
 
+[![CI/CD](https://github.com/TrainingTimer/TrainingTimer/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/TrainingTimer/TrainingTimer/actions/workflows/ci-cd.yml)
+
 Zegar MM:SS na Raspberry Pi Pico WH, do którego trening układa się w telefonie i wysyła przez Bluetooth.
 
 | Folder | Co w nim jest |
@@ -23,8 +25,6 @@ i otwórz w Chrome adres http://localhost:8123. Bez zegara wybierz „Połącz z
 ## Aplikacja na telefonie
 
 Adres: https://trainingtimer.github.io/TrainingTimer/. Strona musi mieć adres `https://`, inaczej przeglądarka nie da jej dostępu do Bluetooth.
-
-Po każdej zmianie w gałęzi `main` GitHub Actions uruchamia testy i publikuje folder `aplikacja/` (`.github/workflows/strona.yml`).
 
 - Android: Chrome.
 - iPhone: darmowa aplikacja Bluefy. Safari i Chrome na iPhonie nie dają stronom dostępu do Bluetooth.
@@ -88,4 +88,23 @@ Wersję na Raspberry Pi sprawdza się w Linuksie. Bluetooth nie jest do tego pot
 python3 testy/test_raspberry.py
 ```
 
-Stan na 2026-12-25: testy przechodzą. Na prawdziwym Pico, Raspberry Pi i telefonie nic nie było jeszcze uruchamiane.
+W prawdziwym MicroPythonie, bez sprzętu:
+
+```bash
+micropython testy/test_micropython.py
+```
+
+## CI/CD
+
+GitHub Actions (`.github/workflows/ci-cd.yml`) po każdej zmianie w gałęzi `main` i w każdym pull requeście wykonuje kolejne etapy. Gdy któryś się nie uda, następne nie ruszają.
+
+| Etap | Co robi |
+|---|---|
+| Jakość kodu | szuka błędów w Pythonie i JavaScripcie |
+| Testy | trzy zestawy naraz: zegar z aplikacją, MicroPython, Raspberry Pi |
+| Paczki | tworzy `minutnik-pico.zip` i `minutnik-raspberry.zip` oraz pakuje stronę |
+| Publikacja aplikacji | tylko `main`: wystawia stronę na GitHub Pages |
+| Kontrola strony | sprawdza, czy pod adresem strony jest nowa wersja |
+| Wydanie | tylko tag, np. `v1.0`: tworzy wydanie z paczkami do pobrania |
+
+Stan na 2026-12-25: na prawdziwym Pico, Raspberry Pi i telefonie nic nie było jeszcze uruchamiane.

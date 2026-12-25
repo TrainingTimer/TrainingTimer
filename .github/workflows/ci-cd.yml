@@ -1,0 +1,142 @@
+# CI: jakość → testy → paczki. CD: publikacja aplikacji → kontrola strony, a dla tagu v* także wydanie.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  jakosc:
+    name: Jakość kodu
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Python (ruff)
+        run: pipx run ruff==0.17.8 check --select E9,F --output-format github .
+      - name: JavaScript (node --check)
+        run: for plik in aplikacja/*.js testy/*.js; do node --check "$plik" || exit 1; done
+
+  testy:
+    name: Testy – ${{ matrix.nazwa }}
+    needs: jakosc
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nazwa: zegar i aplikacja
+            polecenie: python3 testy/test_zegara.py
+          - nazwa: MicroPython
+            pakiety: micropython
+            polecenie: pipx run mpy-cross==1.29.0.post2 --version && for plik in zegar/*.py; do pipx run mpy-cross==1.29.0.post2 -o /dev/null "$plik" || exit 1; done && micropython testy/test_micropython.py
+          - nazwa: Raspberry Pi
+            pakiety: dbus python3-dbus python3-gi
+            polecenie: /usr/bin/python3 testy/test_raspberry.py
+    steps:
+      - uses: actions/checkout@v7
+      - name: Zainstaluj pakiety
+        if: matrix.pakiety
+        run: sudo apt-get update -q && sudo apt-get install -yq ${{ matrix.pakiety }}
+      - name: Uruchom testy
+        run: ${{ matrix.polecenie }}
+
+  paczki:
+    name: Paczki
+    needs: testy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Spakuj programy
+        run: |
+          mkdir paczki
+          (cd zegar && zip -r ../paczki/minutnik-pico.zip .)
+          zip -r paczki/minutnik-raspberry.zip raspberry zegar README.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paczki
+          path: paczki/
+          if-no-files-found: error
+      - name: Dopisz wersję do strony
+        run: echo "$GITHUB_SHA" > aplikacja/wersja.txt
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: aplikacja
+
+  publikacja:
+    name: Publikacja aplikacji
+    needs: paczki
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.strona.outputs.page_url }}
+    outputs:
+      adres: ${{ steps.strona.outputs.page_url }}
+    steps:
+      - id: strona
+        uses: actions/deploy-pages@v5
+
+  kontrola:
+    name: Kontrola strony
+    needs: publikacja
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ADRES: ${{ needs.publikacja.outputs.adres }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Poczekaj na nową wersję
+        run: |
+          for proba in $(seq 30); do
+            [ "$(curl -fsS "${ADRES}wersja.txt?$proba")" = "$GITHUB_SHA" ] && exit 0
+            sleep 10
+          done
+          echo "::error::Strona nadal pokazuje starą wersję."
+          exit 1
+      - name: Porównaj pliki na stronie z repozytorium
+        run: |
+          for plik in aplikacja/*; do
+            curl -fsS "${ADRES}$(basename "$plik")?$GITHUB_SHA" | cmp - "$plik"
+          done
+      - name: Podsumowanie
+        run: |
+          {
+            echo "### Aplikacja opublikowana"
+            echo "- Adres: $ADRES"
+            echo "- Wersja: \`${GITHUB_SHA::7}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  wydanie:
+    name: Wydanie
+    needs: paczki
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: paczki
+          path: paczki
+      - name: Utwórz wydanie z paczkami
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" paczki/*.zip --repo "$GITHUB_REPOSITORY" --title "Minutnik $GITHUB_REF_NAME" --generate-notes

@@ -5,7 +5,7 @@ import types
 import uuid
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'raspberry'))
-from machine import nozki, wypelnienie, rejestry
+from machine import nozki, wypelnienie, rejestry  # noqa: F401
 
 ble = None
 
